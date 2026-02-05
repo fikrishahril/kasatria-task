@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+  if (!sessionStorage.getItem("user")) {
+    window.location.href = "../index.html";
+  }
+</script>
+
+<meta charset="utf-8" />
+<title>CSS3D Data Visualization</title>
+
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+  font-family: Arial, sans-serif;
+}
+
+.element {
+  width: 120px;
+  height: 170px;
+  border-radius: 14px;
+  text-align: center;
+  color: #fff;
+  position: relative;
+
+  background: rgba(0, 0, 0, 0.45);   /* 🔥 translucent */
+  backdrop-filter: blur(6px);       /* glass effect */
+
+  border: 2px solid transparent;
+  box-shadow: 0 0 16px rgba(0,0,0,0.6);
+
+  transition: transform 0.3s ease;}
+
+.element img {
+  width: 100%;
+  height: 80px;
+  object-fit: cover;
+}
+
+/* Top row */
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 8px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.avatar {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin: 8px auto;
+  display: block;
+
+  border: 2px solid rgba(255,255,255,0.6);
+}
+
+
+.photo {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin: 6px auto;
+  display: block;
+}
+
+/* Name */
+.name {
+  font-size: 13px;
+  font-weight: bold;
+  margin-top: 4px;
+}
+
+/* Interest */
+.interest {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+#menu {
+  position: absolute;
+  bottom: 20px;
+  width: 100%;
+  text-align: center;
+  z-index: 10;
+}
+
+button {
+  color: #8ff;
+  background: transparent;
+  border: 1px solid #8ff;
+  padding: 6px 12px;
+  margin: 0 4px;
+  cursor: pointer;
+}
+
+#legend {
+  position: absolute;
+  bottom: 70px;          /* above buttons */
+  right: 30px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #8ff;
+  z-index: 10;
+  user-select: none;
+}
+
+.legend-bar {
+  width: 160px;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(
+    to right,
+    #e74c3c,   /* low */
+    #f1c40f,   /* medium */
+    #2ecc71    /* high */
+  );
+  box-shadow: 0 0 8px rgba(0,255,255,0.4);
+}
+
+.legend-label {
+  opacity: 0.85;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="container"></div>
+
+<div id="menu">
+  <button id="table">TABLE</button>
+  <button id="sphere">SPHERE</button>
+  <button id="helix">HELIX</button>
+  <button id="grid">GRID</button>
+</div>
+
+<div id="legend">
+  <span class="legend-label">Low</span>
+  <div class="legend-bar"></div>
+  <span class="legend-label">High</span>
+</div>
+
+
+<!-- LIBRARIES -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128/examples/js/renderers/CSS3DRenderer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128/examples/js/controls/TrackballControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+<script>
+/* ============================
+   CONFIG
+============================ */
+const sheetURL =
+"https://docs.google.com/spreadsheets/d/e/2PACX-1vQOAHRL9kgySvnMja_t86oRmVahB3h_bd9gxI11aAFvwvorCRAmIWD8kXw_AVSnGf-HRh_zp-5CC6jX/pub?output=csv";
+
+/* Periodic-table slot layout (Option B) */
+const periodicLayout = [
+  [1,1],[18,1],
+  [1,2],[2,2],[13,2],[14,2],[15,2],[16,2],[17,2],[18,2],
+  [1,3],[2,3],[13,3],[14,3],[15,3],[16,3],[17,3],[18,3],
+  [1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],[11,4],[12,4],[13,4],[14,4],[15,4],[16,4],[17,4],[18,4],
+  [1,5],[2,5],[3,5],[4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],[12,5],[13,5],[14,5],[15,5],[16,5],[17,5],[18,5],
+  [1,6],[2,6],[3,6],[4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[15,6],[16,6],[17,6],[18,6],
+  [1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7],[15,7],[16,7],[17,7],[18,7],
+  [3,9],[4,9],[5,9],[6,9],[7,9],[8,9],[9,9],[10,9],[11,9],[12,9],[13,9],[14,9],[15,9],[16,9],[17,9],
+  [3,10],[4,10],[5,10],[6,10],[7,10],[8,10],[9,10],[10,10],[11,10],[12,10],[13,10],[14,10],[15,10],[16,10],[17,10]
+];
+
+let camera, scene, renderer, controls;
+const objects = [];
+const targets = { table: [], sphere: [], helix: [], grid: [] };
+
+/* ============================
+   DATA NORMALIZATION
+============================ */
+function normalize(row) {
+  const worth = Number(row["Net Worth"].replace(/[$,]/g,""));
+  let color = worth > 200000 ? "#2ecc71" : worth >= 100000 ? "#f39c12" : "#e74c3c";
+  return { ...row, worth, color };
+}
+
+/* ============================
+   LOAD DATA
+============================ */
+fetch(sheetURL)
+.then(r => r.text())
+.then(csv => {
+  Papa.parse(csv,{
+    header:true,
+    skipEmptyLines:true,
+    complete: res => init(res.data.map(normalize))
+  });
+});
+
+/* ============================
+   INIT SCENE
+============================ */
+function init(people) {
+
+camera = new THREE.PerspectiveCamera(40, innerWidth/innerHeight,1,10000);
+camera.position.z = 3000;
+scene = new THREE.Scene();
+
+/* CREATE TILES */
+people.forEach((p, i) => {
+
+  // ✅ CREATE ELEMENT (THIS WAS MISSING)
+  const el = document.createElement("div");
+  el.className = "element";
+  el.style.borderColor = p.color;
+  el.style.boxShadow = `
+  0 0 12px ${p.color},
+  0 0 24px ${p.color}66
+  `;
+
+  el.innerHTML = `
+    <div class="card-header">
+      <span class="left">MY</span>
+      <span class="right">${p.Age}</span>
+    </div>
+
+    <img class="photo" src="${p.Photo}" />
+
+    <div class="name">${p.Name}</div>
+    <div class="interest">${p.Interest}</div>
+  `;
+
+
+  // ✅ CREATE CSS3D OBJECT
+  const obj = new THREE.CSS3DObject(el);
+  obj.position.set(
+    Math.random() * 4000 - 2000,
+    Math.random() * 4000 - 2000,
+    Math.random() * 4000 - 2000
+  );
+
+  scene.add(obj);
+  objects.push(obj);
+
+  // ✅ TABLE TARGET
+  const slot = periodicLayout[i];
+  const t = new THREE.Object3D();
+
+  if (slot) {
+    t.position.set(
+      slot[0] * 140 - 1330,
+      -slot[1] * 180 + 990,
+      0
+    );
+  } else {
+    t.position.set(99999, 99999, 99999);
+  }
+
+  targets.table.push(t);
+});
+
+/* SPHERE */
+const v = new THREE.Vector3();
+objects.forEach((_,i)=>{
+  const phi = Math.acos(-1+2*i/objects.length);
+  const theta = Math.sqrt(objects.length*Math.PI)*phi;
+  const o = new THREE.Object3D();
+  o.position.setFromSphericalCoords(800,phi,theta);
+  v.copy(o.position).multiplyScalar(2);
+  o.lookAt(v);
+  targets.sphere.push(o);
+});
+
+/* DOUBLE HELIX (DNA) */
+// DOUBLE HELIX (DNA STYLE)
+/* ============================
+   DOUBLE HELIX (DNA STYLE) – FIXED
+============================ */
+
+/* ============================
+   DOUBLE HELIX — TRUE DNA STYLE
+============================ */
+
+/* DOUBLE HELIX — WRAPPED CARDS */
+targets.helix = [];
+
+for (let i = 0, l = objects.length; i < l; i++) {
+
+  const theta = i * 0.25;           // smooth spiral
+  const y = -(i * 12) + 600;        // vertical spacing
+  const radius = 900;
+
+  const strandOffset = (i % 2 === 0) ? 0 : Math.PI;
+  const angle = theta + strandOffset;
+
+  const object = new THREE.Object3D();
+
+  // Position on helix
+  object.position.set(
+    Math.cos(angle) * radius,
+    y,
+    Math.sin(angle) * radius
+  );
+
+  // 🔥 THIS is the wrapping effect
+  object.rotation.y = angle + Math.PI / 2;
+
+  targets.helix.push(object);
+}
+
+/* GRID 5×4×10 */
+objects.forEach((_,i)=>{
+  const o = new THREE.Object3D();
+  o.position.set(
+    (i%5)*400-800,
+    -(Math.floor(i/5)%4)*400+600,
+    Math.floor(i/20)*1000-2000
+  );
+  targets.grid.push(o);
+});
+
+/* RENDERER */
+renderer = new THREE.CSS3DRenderer();
+renderer.setSize(innerWidth,innerHeight);
+document.getElementById("container").appendChild(renderer.domElement);
+
+/* CONTROLS */
+controls = new THREE.TrackballControls(camera,renderer.domElement);
+controls.addEventListener("change",render);
+
+/* BUTTONS */
+["table","sphere","helix","grid"].forEach(id=>{
+  document.getElementById(id).onclick=()=>transform(targets[id],2000);
+});
+
+transform(targets.table,2000);
+addEventListener("resize",()=>location.reload());
+animate();
+}
+
+/* ============================
+   ANIMATION
+============================ */
+function transform(target, duration) {
+
+  TWEEN.removeAll();
+
+  objects.forEach((obj, i) => {
+
+    const t = target[i];
+
+    // POSITION
+    new TWEEN.Tween(obj.position)
+      .to({
+        x: t.position.x,
+        y: t.position.y,
+        z: t.position.z
+      }, duration)
+      .easing(TWEEN.Easing.Exponential.InOut)
+      .start();
+
+    // ROTATION 🔥🔥🔥
+    new TWEEN.Tween(obj.rotation)
+      .to({
+        x: t.rotation.x,
+        y: t.rotation.y,
+        z: t.rotation.z
+      }, duration)
+      .easing(TWEEN.Easing.Exponential.InOut)
+      .start();
+  });
+
+  new TWEEN.Tween(this)
+    .to({}, duration)
+    .onUpdate(render)
+    .start();
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  TWEEN.update();
+  controls.update();
+}
+
+function render(){
+  renderer.render(scene,camera);
+}
+</script>
+
+</body>
+</html>

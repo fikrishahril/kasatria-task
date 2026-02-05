@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sign In With Google</title>
+
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: Arial, sans-serif;
+      background: #fff;
+    }
+
+    .wrapper {
+      border: 1px solid #ccc;
+      padding: 40px 60px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 28px;
+      margin-bottom: 40px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="wrapper">
+    <h1>Sign In With Google</h1>
+
+    <!-- Google button -->
+    <div
+      id="g_id_onload"
+      data-client_id="639410078733-dmdgn8n93mfol2ni88e2bihejs8974r6.apps.googleusercontent.com"
+      data-callback="handleLogin"
+      data-auto_prompt="false">
+    </div>
+
+    <div
+      class="g_id_signin"
+      data-type="standard"
+      data-size="large"
+      data-theme="outline"
+      data-text="sign_in_with"
+      data-shape="rectangular">
+    </div>
+  </div>
+
+  <script>
+    function handleLogin(response) {
+      // Decode JWT
+      const user = JSON.parse(atob(response.credential.split('.')[1]));
+
+      // Save login session
+      sessionStorage.setItem("user", JSON.stringify(user));
+
+      // Redirect to visualization
+      window.location.href = "three/periodic.html";
+    }
+  </script>
+
+</body>
+</html>
