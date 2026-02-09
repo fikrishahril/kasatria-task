@@ -142,6 +142,7 @@ button {
   <button id="sphere">SPHERE</button>
   <button id="helix">HELIX</button>
   <button id="grid">GRID</button>
+  <button id="pyramid">PYRAMID</button>
 </div>
 
 <div id="legend">
@@ -180,7 +181,7 @@ const periodicLayout = [
 
 let camera, scene, renderer, controls;
 const objects = [];
-const targets = { table: [], sphere: [], helix: [], grid: [] };
+const targets = { table: [], sphere: [], helix: [], grid: [], pyramid: [] };
 
 /* ============================
    DATA NORMALIZATION
@@ -278,17 +279,9 @@ objects.forEach((_,i)=>{
   targets.sphere.push(o);
 });
 
-/* DOUBLE HELIX (DNA) */
-// DOUBLE HELIX (DNA STYLE)
-/* ============================
-   DOUBLE HELIX (DNA STYLE) – FIXED
-============================ */
-
 /* ============================
    DOUBLE HELIX — TRUE DNA STYLE
 ============================ */
-
-/* DOUBLE HELIX — WRAPPED CARDS */
 targets.helix = [];
 
 for (let i = 0, l = objects.length; i < l; i++) {
@@ -315,6 +308,93 @@ for (let i = 0, l = objects.length; i < l; i++) {
   targets.helix.push(object);
 }
 
+/* ============================
+   PYRAMID (TETRAHEDRON - CARDS STANDING ON FACES)
+   Cards face outward on each triangular face, rows get smaller going up
+============================ */
+
+targets.pyramid = [];
+
+const pyramidScale = 900;
+
+// Define the 4 vertices of tetrahedron
+const v1 = new THREE.Vector3(0, pyramidScale, 0);                                    // Top apex
+const v2 = new THREE.Vector3(-pyramidScale, -pyramidScale/2, pyramidScale/1.5);     // Front-left
+const v3 = new THREE.Vector3(pyramidScale, -pyramidScale/2, pyramidScale/1.5);      // Front-right
+const v4 = new THREE.Vector3(0, -pyramidScale/2, -pyramidScale);                    // Back
+
+// Define the 4 triangular faces
+const faces = [
+  [v1, v2, v3],  // Front face
+  [v1, v3, v4],  // Right face  
+  [v1, v4, v2],  // Left face
+  [v3, v2, v4]   // Bottom face (flipped order)
+];
+
+// Distribute cards across 4 faces
+const cardsPerFace = Math.floor(objects.length / 4);
+const remainder = objects.length % 4;
+
+let cardIndex = 0;
+
+// For each face
+faces.forEach((face, faceIndex) => {
+  
+  const numCardsOnFace = cardsPerFace + (faceIndex < remainder ? 1 : 0);
+  
+  // Calculate number of rows (layers) on this face
+  // Use triangular number: rows where 1+2+3+...+n ≈ numCardsOnFace
+  let numRows = Math.ceil((-1 + Math.sqrt(1 + 8 * numCardsOnFace)) / 2);
+  
+  let cardsPlaced = 0;
+  
+  // Build rows from bottom to top (larger to smaller)
+  for (let row = 0; row < numRows && cardsPlaced < numCardsOnFace; row++) {
+    
+    // Number of cards in this row (decreases as we go up)
+    const cardsInRow = Math.min(numRows - row, numCardsOnFace - cardsPlaced);
+    
+    for (let col = 0; col < cardsInRow && cardIndex < objects.length; col++) {
+      
+      const o = new THREE.Object3D();
+      
+      // Position along the face using barycentric coordinates
+      // row: 0 (bottom) to numRows-1 (top/apex)
+      // col: spread across the row width
+      
+      const rowProgress = numRows > 1 ? row / (numRows - 1) : 0;
+      const colProgress = cardsInRow > 1 ? col / (cardsInRow - 1) : 0.5;
+      
+      // Interpolate between base edge and apex
+      // u = weight for apex (increases as row increases)
+      // v, w = weights for base vertices
+      const u = rowProgress;
+      const v = (1 - rowProgress) * (1 - colProgress);
+      const w = (1 - rowProgress) * colProgress;
+      
+      // Position on triangular face
+      o.position.set(
+        u * face[0].x + v * face[1].x + w * face[2].x,
+        u * face[0].y + v * face[1].y + w * face[2].y,
+        u * face[0].z + v * face[1].z + w * face[2].z
+      );
+      
+      // Calculate face normal (perpendicular to face)
+      const edge1 = new THREE.Vector3().subVectors(face[1], face[0]);
+      const edge2 = new THREE.Vector3().subVectors(face[2], face[0]);
+      const normal = new THREE.Vector3().crossVectors(edge1, edge2).normalize();
+      
+      // Make card face outward (perpendicular to the triangular face)
+      const lookAtPoint = new THREE.Vector3().copy(o.position).add(normal);
+      o.lookAt(lookAtPoint);
+      
+      targets.pyramid.push(o);
+      cardIndex++;
+      cardsPlaced++;
+    }
+  }
+});
+
 /* GRID 5×4×10 */
 objects.forEach((_,i)=>{
   const o = new THREE.Object3D();
@@ -335,9 +415,19 @@ document.getElementById("container").appendChild(renderer.domElement);
 controls = new THREE.TrackballControls(camera,renderer.domElement);
 controls.addEventListener("change",render);
 
+controls.rotateSpeed = 1.2;
+controls.zoomSpeed = 1.1;
+controls.panSpeed = 0.8;
+
+controls.staticMoving = false;
+controls.dynamicDampingFactor = 0.15;
+
+
 /* BUTTONS */
-["table","sphere","helix","grid"].forEach(id=>{
-  document.getElementById(id).onclick=()=>transform(targets[id],2000);
+["table", "sphere", "helix", "grid", "pyramid"].forEach(id => {
+  const btn = document.getElementById(id);
+  if (!btn) return; // ✅ prevents crash
+  btn.onclick = () => transform(targets[id], 2000);
 });
 
 transform(targets.table,2000);
